@@ -19,6 +19,7 @@ def identity_settings():
         bridge_identity_issuer="https://login.example.test/",
         bridge_identity_audience="voicebox-mobile-bridge",
         bridge_identity_public_key_pem=public_pem,
+        bridge_allowed_subjects="user-123",
         _env_file=None,
     )
 
