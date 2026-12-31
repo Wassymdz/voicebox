@@ -117,3 +117,37 @@ class VoiceboxClient:
         except Exception:
             await client.aclose()
             raise
+
+    async def get_generation_status(self, generation_id: str) -> dict[str, Any]:
+        if not generation_id or len(generation_id) > 64 or not all(
+            c.isalnum() or c in "-_" for c in generation_id
+        ):
+            raise ValueError("Invalid generation ID")
+        async with httpx.AsyncClient(
+            base_url=self._base_url,
+            timeout=httpx.Timeout(10.0, read=15.0),
+            follow_redirects=False,
+            trust_env=False,
+        ) as client:
+            try:
+                async with client.stream("GET", f"/generate/{generation_id}/status") as response:
+                    if response.is_redirect or response.status_code >= 400:
+                        raise VoiceboxUpstreamError("Voicebox status request failed")
+                    async for line in response.aiter_lines():
+                        if line.startswith("data: "):
+                            import json
+                            try:
+                                payload = json.loads(line[6:])
+                            except ValueError as exc:
+                                raise VoiceboxUpstreamError("Voicebox returned invalid status data") from exc
+                            if not isinstance(payload, dict):
+                                raise VoiceboxUpstreamError("Voicebox returned unexpected status data")
+                            return {
+                                "id": payload.get("id", generation_id),
+                                "status": payload.get("status", "unknown"),
+                                "duration": payload.get("duration"),
+                                "error": payload.get("error"),
+                            }
+            except httpx.HTTPError as exc:
+                raise VoiceboxUpstreamError("Voicebox status service is unreachable") from exc
+        raise VoiceboxUpstreamError("Voicebox returned no generation status")
