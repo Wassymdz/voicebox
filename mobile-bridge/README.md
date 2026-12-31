@@ -31,6 +31,22 @@ later Windows 11 host.
 
 Run `pytest` from this directory after installing the test extra.
 
+## Identity verification core
+
+A strict RS256 JWT verifier is now present in `src/mobile_bridge/identity.py`.
+It requires a configured issuer, audience and PEM public key, and validates
+signature, issuer, audience, expiry, issued-at time and subject. Production
+configuration fails closed if any of these values is missing.
+
+This is a reusable verification core, not a complete gateway integration:
+- no gateway has been selected;
+- no HTTP route currently invokes the verifier;
+- no JWKS discovery or key rotation is implemented;
+- no user/session database or authorization policy exists.
+
+Do not populate these settings with guessed values. The chosen gateway must
+document its token format and key rotation process before integration.
+
 ## Next implementation gate
 
 Before adding private profile or generation routes, select an identity-aware
