@@ -40,7 +40,7 @@ sets `require_downloaded: true` for generation requests.
 
 The client is now used by authenticated profile and generation routes. A separate
 SQLite ownership table records which verified subject created each upstream job;
-status lookups require the same subject. Audio delivery is now streamed through an authenticated, ownership-checked route. The browser never receives the upstream Voicebox URL.
+status lookups require the same subject. Audio delivery is streamed through an authenticated, ownership-checked route. The browser never receives the upstream Voicebox URL. Generation attempts are rate-limited per identity (5 per minute and 50 per day by default).
 The bridge still does not expose a generic proxy.
 
 ## Identity verification core
