@@ -48,11 +48,35 @@ The response is a generation record with an ID and status. Audio is retrieved se
 
 The OpenAI-compatible `POST /v1/audio/speech` route returns audio bytes directly, but takes the language from the selected voice profile rather than a request `language` field. Either API can be used; for an explicit per-request language field and strict engine checks, the native endpoint is a strong candidate for the bridge.
 
-## Security caution
+## Security: reverse proxy and remote browser access
 
-The OpenAI-compatible route accepts but ignores the `Authorization` header. It is not a security boundary. Do not expose the raw Voicebox API port to the public internet. The mobile bridge must authenticate users itself and call Voicebox only from the trusted host-side network.
+The repository's `backend/utils/request_guard.py` implements both Host and Origin checks:
 
-The README notes that 0.7 tightened local API protection against DNS rebinding and cross-site requests, and specifically says reverse proxies, LAN hostnames, and Docker port mappings require reading the 0.7.0 changelog security section. Before deploying a tunnel or reverse proxy, inspect and follow that section; do not assume proxying is safe by default.
+- By default, requests arriving on loopback must use a loopback Host name.
+- Browser requests carrying an `Origin` header must match the app's local allowlist, the server's own origin, or an explicitly configured origin.
+- `VOICEBOX_ALLOWED_HOSTS` adds accepted Host names.
+- `VOICEBOX_CORS_ORIGINS` adds accepted browser origins.
+- CORS alone is not authentication; the request guard exists partly because a simple cross-site POST can still execute even when the browser cannot read its response.
+
+The changelog for 0.7 explicitly warns that reverse proxies, LAN hostnames and Docker port mappings need special attention. Therefore do not expose Voicebox directly or add broad wildcard Host/Origin allowances to make a tunnel work. The exact proxy/tunnel configuration must be tested against the request guard and the release's security guidance before any remote access is enabled.
+
+The OpenAI-compatible route accepts but ignores the `Authorization` header. It is not a security boundary. The mobile bridge must authenticate users itself, enforce request limits, and call Voicebox only over a trusted host-side connection. Keep credentials server-side, never in browser JavaScript.
+
+## Proposed secure topology
+
+```
+Android browser
+    |
+    | HTTPS + bridge login/session
+    v
+Authenticated bridge (Windows host or trusted private network)
+    |
+    | local trusted connection; strict Host/Origin allowlist
+    v
+Voicebox API bound to loopback
+```
+
+Prefer a private authenticated network/tunnel over a public unauthenticated port. The bridge should expose only the TTS operations needed by the MVP, validate FR/AR/EN profile mappings and text length, apply per-user rate limits, and stream generated audio back to the browser.
 
 ## Current decision
 
