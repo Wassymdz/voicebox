@@ -65,3 +65,9 @@ def test_rejects_unconfigured_identity():
 def test_production_requires_identity_configuration():
     with pytest.raises(ValidationError):
         Settings(bridge_env="production", _env_file=None)
+
+def test_rejects_subject_outside_allowlist(identity_settings):
+    private_key, settings = identity_settings
+    token = make_token(private_key, sub="someone-else")
+    with pytest.raises(IdentityVerificationError):
+        verify_identity_token(token, settings)
