@@ -151,3 +151,24 @@ class VoiceboxClient:
             except httpx.HTTPError as exc:
                 raise VoiceboxUpstreamError("Voicebox status service is unreachable") from exc
         raise VoiceboxUpstreamError("Voicebox returned no generation status")
+
+    async def open_generation_audio(self, generation_id: str) -> tuple[httpx.AsyncClient, httpx.Response]:
+        if not generation_id or len(generation_id) > 64 or not all(c.isalnum() or c in '-_' for c in generation_id):
+            raise ValueError('Invalid generation ID')
+        client = httpx.AsyncClient(base_url=self._base_url, timeout=httpx.Timeout(10.0, read=120.0), follow_redirects=False, trust_env=False)
+        try:
+            request = client.build_request('GET', f'/audio/{generation_id}')
+            response = await client.send(request, stream=True)
+            if response.is_redirect or response.status_code >= 400:
+                await response.aclose()
+                await client.aclose()
+                raise VoiceboxUpstreamError('Voicebox audio is not available')
+            content_type = response.headers.get('content-type', 'application/octet-stream')
+            if not content_type.startswith('audio/') and content_type != 'application/octet-stream':
+                await response.aclose()
+                await client.aclose()
+                raise VoiceboxUpstreamError('Voicebox returned an unexpected audio type')
+            return client, response
+        except Exception:
+            await client.aclose()
+            raise
