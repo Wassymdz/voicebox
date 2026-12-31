@@ -40,7 +40,7 @@ sets `require_downloaded: true` for generation requests.
 
 The client is now used by authenticated profile and generation routes. A separate
 SQLite ownership table records which verified subject created each upstream job;
-status lookups require the same subject. Audio delivery is not implemented yet.
+status lookups require the same subject. Audio delivery is now streamed through an authenticated, ownership-checked route. The browser never receives the upstream Voicebox URL.
 The bridge still does not expose a generic proxy.
 
 ## Identity verification core
@@ -54,7 +54,7 @@ This is a reusable verification core, not a complete gateway integration:
 - no gateway has been selected;
 - no HTTP route currently invokes the verifier;
 - no JWKS discovery or key rotation is implemented;
-- no user/session database exists. A strict subject allowlist is now required by the verifier.
+- no general multi-user account database exists. A strict subject allowlist is required by the verifier; the bridge stores generation ownership in a separate SQLite database.
 
 Do not populate these settings with guessed values. The chosen gateway must
 document its token format and key rotation process before integration.
