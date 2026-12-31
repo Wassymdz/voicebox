@@ -16,7 +16,7 @@ router = APIRouter()
 def build_generations_router(settings: Settings, store: OwnershipStore | None = None) -> APIRouter:
     secured = APIRouter(prefix="/api/generations", tags=["mobile-bridge"])
     identity = identity_dependency(settings)
-    ownership = store or OwnershipStore()
+    ownership = store or OwnershipStore(settings.bridge_db_path)
 
     @secured.post("", status_code=202)
     async def create_generation(
