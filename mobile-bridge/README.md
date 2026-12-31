@@ -52,7 +52,7 @@ This is a reusable verification core, not a complete gateway integration:
 - no gateway has been selected;
 - no HTTP route currently invokes the verifier;
 - no JWKS discovery or key rotation is implemented;
-- no user/session database or authorization policy exists.
+- no user/session database exists. A strict subject allowlist is now required by the verifier.
 
 Do not populate these settings with guessed values. The chosen gateway must
 document its token format and key rotation process before integration.
