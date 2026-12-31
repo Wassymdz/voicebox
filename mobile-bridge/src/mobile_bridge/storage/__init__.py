@@ -1,0 +1,1 @@
+"""Persistent bridge ownership storage."""
