@@ -58,3 +58,17 @@ async def test_upstream_error_does_not_leak_response_body():
     with pytest.raises(VoiceboxUpstreamError) as error:
         await client.list_profiles()
     assert "internal detail" not in str(error.value)
+
+@pytest.mark.asyncio
+async def test_generation_status_waits_for_terminal_event_and_sanitizes_error():
+    body = (
+        'data: {"id":"gen-123","status":"generating","duration":0}\\n\\n'
+        'data: {"id":"gen-123","status":"failed","duration":0,"error":"private traceback"}\\n\\n'
+    )
+    client = VoiceboxClient(Settings(_env_file=None), transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+    ))
+    result = await client.get_generation_status("gen-123")
+    assert result["status"] == "failed"
+    assert result["error"] == "Generation failed"
+    assert "private" not in str(result)
