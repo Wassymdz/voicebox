@@ -26,7 +26,8 @@ def verify_identity_token(token: str, settings: Settings) -> VerifiedIdentity:
         raise IdentityVerificationError("Missing or oversized identity assertion")
     if not all((settings.bridge_identity_issuer,
                 settings.bridge_identity_audience,
-                settings.bridge_identity_public_key_pem)):
+                settings.bridge_identity_public_key_pem,
+                settings.bridge_allowed_subjects)):
         raise IdentityVerificationError("Identity verification is not configured")
     try:
         claims = jwt.decode(
@@ -42,6 +43,9 @@ def verify_identity_token(token: str, settings: Settings) -> VerifiedIdentity:
     subject = claims.get("sub")
     if not isinstance(subject, str) or not subject.strip() or len(subject) > 255:
         raise IdentityVerificationError("Invalid identity subject")
+    allowed_subjects = {item.strip() for item in settings.bridge_allowed_subjects.split(",") if item.strip()}
+    if not allowed_subjects or subject not in allowed_subjects:
+        raise IdentityVerificationError("Identity subject is not authorized")
     return VerifiedIdentity(
         subject=subject,
         issuer=settings.bridge_identity_issuer,
