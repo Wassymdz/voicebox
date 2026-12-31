@@ -61,6 +61,8 @@ class OwnershipStore:
         minute_ago = (now - timedelta(minutes=1)).isoformat()
         day_ago = (now - timedelta(days=1)).isoformat()
         with self._connect() as db:
+            # Serialize count-and-insert so concurrent requests cannot bypass limits.
+            db.execute("BEGIN IMMEDIATE")
             recent_minute = db.execute(
                 "SELECT COUNT(*) FROM generation_attempts WHERE owner_subject=? AND attempted_at>=?",
                 (owner, minute_ago),
