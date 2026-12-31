@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 from .settings import Settings
+from .routes.profiles import build_profiles_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -14,6 +15,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url=None if config.bridge_env == "production" else "/openapi.json",
     )
     app.state.settings = config
+    app.include_router(build_profiles_router(config))
 
     @app.get("/health", include_in_schema=config.bridge_env != "production")
     async def health() -> dict[str, str]:
