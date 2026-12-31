@@ -31,6 +31,16 @@ later Windows 11 host.
 
 Run `pytest` from this directory after installing the test extra.
 
+## Allowlisted Voicebox client
+
+`src/mobile_bridge/voicebox_client.py` now contains a narrow internal client
+for reading profiles and submitting TTS jobs. It rejects redirects, disables
+environment proxy inheritance, validates language and text length, and always
+sets `require_downloaded: true` for generation requests.
+
+The client is not yet wired to public HTTP routes. It does not expose a generic
+proxy, and it does not yet implement authenticated status/audio delivery.
+
 ## Identity verification core
 
 A strict RS256 JWT verifier is now present in `src/mobile_bridge/identity.py`.
