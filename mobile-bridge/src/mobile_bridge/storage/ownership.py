@@ -1,6 +1,7 @@
 """Small SQLite ownership store for bridge-created generations."""
 import os
 import sqlite3
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from contextlib import contextmanager
 
@@ -25,6 +26,17 @@ class OwnershipStore:
                 "CREATE INDEX IF NOT EXISTS idx_generations_owner "
                 "ON generations(owner_subject, created_at)"
             )
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS generation_attempts (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    owner_subject TEXT NOT NULL,
+                    attempted_at TEXT NOT NULL
+                )
+            """)
+            db.execute(
+                "CREATE INDEX IF NOT EXISTS idx_attempts_owner_time "
+                "ON generation_attempts(owner_subject, attempted_at)"
+            )
 
     @contextmanager
     def _connect(self):
@@ -42,6 +54,28 @@ class OwnershipStore:
                 "VALUES (?, ?, ?, ?)",
                 (generation_id, owner, profile_id, language),
             )
+
+
+    def allow_generation_attempt(self, owner: str, *, per_minute: int = 5, per_day: int = 50) -> bool:
+        now = datetime.now(timezone.utc)
+        minute_ago = (now - timedelta(minutes=1)).isoformat()
+        day_ago = (now - timedelta(days=1)).isoformat()
+        with self._connect() as db:
+            recent_minute = db.execute(
+                "SELECT COUNT(*) FROM generation_attempts WHERE owner_subject=? AND attempted_at>=?",
+                (owner, minute_ago),
+            ).fetchone()[0]
+            recent_day = db.execute(
+                "SELECT COUNT(*) FROM generation_attempts WHERE owner_subject=? AND attempted_at>=?",
+                (owner, day_ago),
+            ).fetchone()[0]
+            if recent_minute >= per_minute or recent_day >= per_day:
+                return False
+            db.execute(
+                "INSERT INTO generation_attempts(owner_subject, attempted_at) VALUES (?, ?)",
+                (owner, now.isoformat()),
+            )
+            return True
 
     def owns_generation(self, generation_id: str, owner: str) -> bool:
         with self._connect() as db:
