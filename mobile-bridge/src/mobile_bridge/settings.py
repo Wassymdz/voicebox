@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     bridge_env: str = "development"
     bridge_bind_host: str = "127.0.0.1"
     bridge_bind_port: int = Field(default=8765, ge=1024, le=65535)
+    bridge_db_path: str = "data/bridge.sqlite3"
 
     # Static RS256 verification material supplied by the selected gateway.
     # No issuer/audience/key means identity verification is unavailable.
