@@ -23,6 +23,8 @@ def build_generations_router(settings: Settings, store: OwnershipStore | None = 
         request: GenerationCreate,
         user: VerifiedIdentity = Depends(identity),
     ):
+        if not ownership.allow_generation_attempt(user.subject):
+            raise HTTPException(status_code=429, detail="Generation rate limit reached")
         client = VoiceboxClient(settings)
         try:
             profiles = await client.list_profiles()
