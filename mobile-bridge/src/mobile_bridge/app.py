@@ -1,4 +1,4 @@
-"""Minimal bridge shell. No generation or proxy routes are enabled yet."""
+"""Authenticated mobile bridge for the local Voicebox TTS service."""
 
 from fastapi import FastAPI
 from .settings import Settings
