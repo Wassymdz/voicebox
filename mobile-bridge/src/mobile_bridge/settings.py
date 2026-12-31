@@ -3,7 +3,7 @@
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     bridge_bind_host: str = "127.0.0.1"
     bridge_bind_port: int = Field(default=8765, ge=1024, le=65535)
 
+    # Static RS256 verification material supplied by the selected gateway.
+    # No issuer/audience/key means identity verification is unavailable.
+    bridge_identity_issuer: str | None = None
+    bridge_identity_audience: str | None = None
+    bridge_identity_public_key_pem: str | None = None
+
     @field_validator("voicebox_base_url")
     @classmethod
     def validate_voicebox_base_url(cls, value: str) -> str:
@@ -51,3 +57,16 @@ class Settings(BaseSettings):
         if not _is_loopback_host(value):
             raise ValueError("Bridge must bind to localhost or a loopback IP")
         return value
+
+    @model_validator(mode="after")
+    def require_identity_configuration_in_production(self):
+        if self.bridge_env.lower() == "production":
+            if not all((
+                self.bridge_identity_issuer,
+                self.bridge_identity_audience,
+                self.bridge_identity_public_key_pem,
+            )):
+                raise ValueError(
+                    "Production requires identity issuer, audience and RS256 public key"
+                )
+        return self
