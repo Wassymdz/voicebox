@@ -53,3 +53,57 @@ def test_generation_routes_require_identity(tmp_path):
     client = TestClient(app)
     assert client.get("/api/generations/id1").status_code == 401
     assert client.get("/api/generations/id1/audio").status_code == 401
+
+def test_authenticated_generation_is_registered_to_subject(tmp_path, monkeypatch):
+    settings, token = make_test_auth()
+    store = OwnershipStore(str(tmp_path / "bridge.sqlite3"))
+
+    class FakeVoiceboxClient:
+        def __init__(self, settings):
+            pass
+
+        async def list_profiles(self):
+            return [{"id": "profile-fr", "language": "fr"}]
+
+        async def create_generation(self, **kwargs):
+            assert kwargs["language"] == "fr"
+            return {"id": "generation-new", "status": "generating"}
+
+    monkeypatch.setattr(
+        "mobile_bridge.routes.generations.VoiceboxClient", FakeVoiceboxClient
+    )
+    app = FastAPI()
+    app.include_router(build_generations_router(settings, store))
+    response = TestClient(app).post(
+        "/api/generations",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"profile_id": "profile-fr", "language": "fr", "text": "Bonjour"},
+    )
+    assert response.status_code == 202
+    assert response.json()["id"] == "generation-new"
+    assert store.owns_generation("generation-new", "subject-a")
+
+
+def test_authenticated_generation_rejects_profile_language_mismatch(tmp_path, monkeypatch):
+    settings, token = make_test_auth()
+    store = OwnershipStore(str(tmp_path / "bridge.sqlite3"))
+
+    class FakeVoiceboxClient:
+        def __init__(self, settings):
+            pass
+
+        async def list_profiles(self):
+            return [{"id": "profile-ar", "language": "ar"}]
+
+    monkeypatch.setattr(
+        "mobile_bridge.routes.generations.VoiceboxClient", FakeVoiceboxClient
+    )
+    app = FastAPI()
+    app.include_router(build_generations_router(settings, store))
+    response = TestClient(app).post(
+        "/api/generations",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"profile_id": "profile-ar", "language": "fr", "text": "Bonjour"},
+    )
+    assert response.status_code == 400
+    assert not store.owns_generation("generation-new", "subject-a")
