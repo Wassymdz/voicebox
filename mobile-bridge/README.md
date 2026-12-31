@@ -38,8 +38,10 @@ for reading profiles and submitting TTS jobs. It rejects redirects, disables
 environment proxy inheritance, validates language and text length, and always
 sets `require_downloaded: true` for generation requests.
 
-The client is not yet wired to public HTTP routes. It does not expose a generic
-proxy, and it does not yet implement authenticated status/audio delivery.
+The client is now used by authenticated profile and generation routes. A separate
+SQLite ownership table records which verified subject created each upstream job;
+status lookups require the same subject. Audio delivery is not implemented yet.
+The bridge still does not expose a generic proxy.
 
 ## Identity verification core
 
