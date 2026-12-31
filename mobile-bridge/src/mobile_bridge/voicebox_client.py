@@ -104,6 +104,7 @@ class VoiceboxClient:
             timeout=httpx.Timeout(10.0, read=30.0),
             follow_redirects=False,
             trust_env=False,
+            transport=self._transport,
         ) as client:
             try:
                 async with client.stream("GET", f"/generate/{generation_id}/status") as response:
