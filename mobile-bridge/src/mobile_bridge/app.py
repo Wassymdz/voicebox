@@ -22,7 +22,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health", include_in_schema=config.bridge_env != "production")
     async def health() -> dict[str, str]:
         # Deliberately does not reveal upstream address or host diagnostics.
-        return {"status": "bridge_ready", "generation_api": "disabled_pending_auth"}
+        return {"status": "bridge_ready", "generation_api": "authenticated_routes_enabled"}
 
     return app
 
