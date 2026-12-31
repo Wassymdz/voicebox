@@ -1,0 +1,39 @@
+# Voicebox Mobile Bridge
+
+This directory contains an isolated bridge service scaffold. It is intentionally
+not a working remote TTS service yet.
+
+## Current safety boundary
+
+- The bridge binds to loopback by default.
+- The configured Voicebox upstream is restricted to HTTP on loopback port 17493.
+- Only a minimal health endpoint exists.
+- Generation, profile, status and audio proxy routes are **not implemented**.
+- No browser authentication bypass or shared frontend token is provided.
+- Do not expose this service through a public tunnel at this stage.
+
+## Requirements
+
+Python 3.12.x is required, matching the Voicebox backend's declared Python range.
+
+## Local development on the future Windows host
+
+1. Create a virtual environment in this directory.
+2. Install the project and test extras: `pip install -e ".[test]"`.
+3. Copy `.env.example` to `.env` and review every value.
+4. Start the shell with `uvicorn mobile_bridge.app:app --app-dir src --host 127.0.0.1 --port 8765`.
+5. Check `http://127.0.0.1:8765/health`.
+
+Do not run these commands on the Android phone. They are documentation for the
+later Windows 11 host.
+
+## Tests
+
+Run `pytest` from this directory after installing the test extra.
+
+## Next implementation gate
+
+Before adding private profile or generation routes, select an identity-aware
+gateway and document the signed identity assertion format, issuer, audience,
+signature verification and key rotation. Until then, this service remains a
+local shell with generation disabled.
