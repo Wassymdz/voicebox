@@ -1,14 +1,14 @@
 # Voicebox Mobile Bridge
 
-This directory contains an isolated bridge service scaffold. It is intentionally
-not a working remote TTS service yet.
+This directory contains an isolated authenticated bridge for a future Windows 11 Voicebox host. Its HTTP routes are implemented, but deployment and the real identity gateway are not yet configured or approved.
 
 ## Current safety boundary
 
 - The bridge binds to loopback by default.
 - The configured Voicebox upstream is restricted to HTTP on loopback port 17493.
-- Only a minimal health endpoint exists.
-- Generation, profile, status and audio proxy routes are **not implemented**.
+- Profile listing, generation submission, generation status and audio streaming routes require a verified RS256 bearer identity.
+- Generation IDs are bound to their creating subject in a local SQLite ownership database.
+- Generation attempts are rate-limited per subject.
 - No browser authentication bypass or shared frontend token is provided.
 - Do not expose this service through a public tunnel at this stage.
 
@@ -33,8 +33,8 @@ Run `pytest` from this directory after installing the test extra.
 
 ## Allowlisted Voicebox client
 
-`src/mobile_bridge/voicebox_client.py` now contains a narrow internal client
-for reading profiles and submitting TTS jobs. It rejects redirects, disables
+`src/mobile_bridge/voicebox_client.py` contains a narrow internal client
+for reading profiles, submitting TTS jobs, checking status and streaming audio. It rejects redirects, disables
 environment proxy inheritance, validates language and text length, and always
 sets `require_downloaded: true` for generation requests.
 
@@ -52,7 +52,7 @@ configuration fails closed if any of these values is missing.
 
 This is a reusable verification core, not a complete gateway integration:
 - no gateway has been selected;
-- no HTTP route currently invokes the verifier;
+- the HTTP routes invoke the verifier, but no real provider has been connected or validated;
 - no JWKS discovery or key rotation is implemented;
 - no general multi-user account database exists. A strict subject allowlist is required by the verifier; the bridge stores generation ownership in a separate SQLite database.
 
@@ -61,7 +61,4 @@ document its token format and key rotation process before integration.
 
 ## Next implementation gate
 
-Before adding private profile or generation routes, select an identity-aware
-gateway and document the signed identity assertion format, issuer, audience,
-signature verification and key rotation. Until then, this service remains a
-local shell with generation disabled.
+Before exposing the bridge remotely, select an identity-aware gateway and document the signed identity assertion format, issuer, audience, signature verification and key rotation. Until then, keep it bound to loopback and do not expose it through a public tunnel.
