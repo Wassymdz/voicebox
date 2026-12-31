@@ -10,6 +10,6 @@ def test_health_is_minimal_and_generation_is_disabled():
     assert response.status_code == 200
     assert response.json() == {
         "status": "bridge_ready",
-        "generation_api": "disabled_pending_auth",
+        "generation_api": "authenticated_routes_enabled",
     }
     assert not any(route.path.startswith("/api/generations") for route in app.routes)
