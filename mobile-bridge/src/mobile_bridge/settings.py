@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     bridge_identity_issuer: str | None = None
     bridge_identity_audience: str | None = None
     bridge_identity_public_key_pem: str | None = None
+    bridge_allowed_subjects: str | None = None
 
     @field_validator("voicebox_base_url")
     @classmethod
@@ -65,8 +66,9 @@ class Settings(BaseSettings):
                 self.bridge_identity_issuer,
                 self.bridge_identity_audience,
                 self.bridge_identity_public_key_pem,
+                self.bridge_allowed_subjects,
             )):
                 raise ValueError(
-                    "Production requires identity issuer, audience and RS256 public key"
+                    "Production requires identity issuer, audience, RS256 public key and allowed subjects"
                 )
         return self
