@@ -1,6 +1,6 @@
 """Authenticated generation submission and ownership-checked status."""
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi.responses import StreamingResponse
 
 from ..auth import identity_dependency
 from ..identity import VerifiedIdentity
@@ -75,5 +75,38 @@ def build_generations_router(settings: Settings, store: OwnershipStore | None = 
         except VoiceboxUpstreamError as exc:
             raise HTTPException(status_code=502, detail="Voicebox status unavailable") from exc
         return status
+
+
+    @secured.get("/{generation_id}/audio")
+    async def generation_audio(
+        generation_id: str,
+        user: VerifiedIdentity = Depends(identity),
+    ):
+        if not ownership.owns_generation(generation_id, user.subject):
+            raise HTTPException(status_code=404, detail="Generation not found")
+        try:
+            upstream_client, upstream_response = await VoiceboxClient(settings).open_generation_audio(
+                generation_id
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Invalid generation ID") from exc
+        except VoiceboxUpstreamError as exc:
+            raise HTTPException(status_code=404, detail="Audio is not available") from exc
+
+        async def audio_stream():
+            try:
+                async for chunk in upstream_response.aiter_bytes():
+                    if chunk:
+                        yield chunk
+            finally:
+                await upstream_response.aclose()
+                await upstream_client.aclose()
+
+        media_type = upstream_response.headers.get("content-type", "application/octet-stream")
+        return StreamingResponse(
+            audio_stream(),
+            media_type=media_type,
+            headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+        )
 
     return secured
