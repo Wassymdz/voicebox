@@ -92,40 +92,16 @@ class VoiceboxClient:
             raise VoiceboxUpstreamError("Voicebox returned an unexpected generation response")
         return result
 
-    async def generation_status_stream(self, generation_id: str) -> httpx.Response:
-        """Fetch the upstream SSE response; caller must close the returned response."""
-        if not generation_id or len(generation_id) > 64 or not all(
-            c.isalnum() or c in "-_" for c in generation_id
-        ):
-            raise ValueError("Invalid generation ID")
-        # Streaming helper is intentionally not exposed as a browser route.
-        client = httpx.AsyncClient(
-            base_url=self._base_url,
-            timeout=httpx.Timeout(10.0, read=300.0),
-            follow_redirects=False,
-            trust_env=False,
-        )
-        request = client.build_request("GET", f"/generate/{generation_id}/status")
-        try:
-            response = await client.send(request, stream=True)
-            if response.is_redirect or response.status_code >= 400:
-                await response.aclose()
-                await client.aclose()
-                raise VoiceboxUpstreamError("Voicebox status request failed")
-            response.extensions["bridge_client"] = client
-            return response
-        except Exception:
-            await client.aclose()
-            raise
-
     async def get_generation_status(self, generation_id: str) -> dict[str, Any]:
         if not generation_id or len(generation_id) > 64 or not all(
             c.isalnum() or c in "-_" for c in generation_id
         ):
             raise ValueError("Invalid generation ID")
+        import json
+
         async with httpx.AsyncClient(
             base_url=self._base_url,
-            timeout=httpx.Timeout(10.0, read=15.0),
+            timeout=httpx.Timeout(10.0, read=30.0),
             follow_redirects=False,
             trust_env=False,
         ) as client:
@@ -134,24 +110,25 @@ class VoiceboxClient:
                     if response.is_redirect or response.status_code >= 400:
                         raise VoiceboxUpstreamError("Voicebox status request failed")
                     async for line in response.aiter_lines():
-                        if line.startswith("data: "):
-                            import json
-                            try:
-                                payload = json.loads(line[6:])
-                            except ValueError as exc:
-                                raise VoiceboxUpstreamError("Voicebox returned invalid status data") from exc
-                            if not isinstance(payload, dict):
-                                raise VoiceboxUpstreamError("Voicebox returned unexpected status data")
+                        if not line.startswith("data: "):
+                            continue
+                        try:
+                            payload = json.loads(line[6:])
+                        except ValueError as exc:
+                            raise VoiceboxUpstreamError("Voicebox returned invalid status data") from exc
+                        if not isinstance(payload, dict):
+                            raise VoiceboxUpstreamError("Voicebox returned unexpected status data")
+                        status = payload.get("status", "unknown")
+                        if status in {"completed", "failed", "not_found"}:
                             return {
-                                "id": payload.get("id", generation_id),
-                                "status": payload.get("status", "unknown"),
+                                "id": generation_id,
+                                "status": status,
                                 "duration": payload.get("duration"),
-                                "error": payload.get("error"),
+                                "error": "Generation failed" if status == "failed" else None,
                             }
             except httpx.HTTPError as exc:
                 raise VoiceboxUpstreamError("Voicebox status service is unreachable") from exc
-        raise VoiceboxUpstreamError("Voicebox returned no generation status")
-
+        raise VoiceboxUpstreamError("Voicebox status stream ended unexpectedly")
     async def open_generation_audio(self, generation_id: str) -> tuple[httpx.AsyncClient, httpx.Response]:
         if not generation_id or len(generation_id) > 64 or not all(c.isalnum() or c in '-_' for c in generation_id):
             raise ValueError('Invalid generation ID')
