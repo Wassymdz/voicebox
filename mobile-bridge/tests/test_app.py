@@ -12,4 +12,5 @@ def test_health_is_minimal_and_generation_routes_require_auth():
         "status": "bridge_ready",
         "generation_api": "authenticated_routes_enabled",
     }
-    assert TestClient(app).get("/api/generations/not-owned").status_code == 401
+    protected = TestClient(app).get("/api/generations/not-owned")
+    assert protected.status_code == 401
